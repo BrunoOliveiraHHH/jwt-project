@@ -1,3 +1,10 @@
+<!--
+  ErrorNotFound — página 404 (rota não encontrada).
+
+  Exibida pela rota catch-all quando nenhuma outra rota corresponde. Por não ser
+  envolvida pelo MainLayout, declara seu próprio QLayout e oferece um botão para
+  retornar ao início.
+-->
 <template>
   <q-layout view="lHh Lpr lFf">
     <q-page-container>

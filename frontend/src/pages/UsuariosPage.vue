@@ -1,3 +1,10 @@
+<!--
+  UsuariosPage — listagem e manutenção de usuários.
+
+  Exibe a tabela de usuários e um diálogo de criação/edição. As ações de criar,
+  editar e remover são visíveis apenas para administradores. Consome o backend
+  de CRUD (crudApi) para listar usuários/perfis e persistir alterações.
+-->
 <template>
   <q-page padding>
     <div class="row items-center q-mb-md">
@@ -81,6 +88,13 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Lógica da página de usuários.
+ *
+ * Carrega usuários e perfis do backend de CRUD, gerencia o diálogo de
+ * criação/edição e executa as operações de salvar e remover, notificando o
+ * usuário sobre sucesso ou erro.
+ */
 import { ref, onMounted } from 'vue'
 import { useQuasar, type QTableColumn } from 'quasar'
 import { crudApi } from 'boot/axios'
@@ -88,7 +102,9 @@ import { useAuthStore } from 'stores/auth'
 import { apiErrorMessage } from 'src/utils/errors'
 import type { Usuario, Perfil } from 'src/types/models'
 
+/** Opção de perfil exibida no select de múltipla escolha. */
 interface PerfilOption { label: string; value: number }
+/** Modelo do formulário de usuário (criação/edição). */
 interface UsuarioForm {
   id: number | null
   login: string
@@ -120,10 +136,12 @@ const dialog = ref(false)
 const editando = ref(false)
 const form = ref<UsuarioForm>(novoForm())
 
+/** Cria um formulário vazio com os valores padrão para um novo usuário. */
 function novoForm (): UsuarioForm {
   return { id: null, login: '', nome: '', email: '', senha: '', ativo: true, perfilIds: [] }
 }
 
+/** Carrega a lista de usuários e as opções de perfis em paralelo. */
 async function carregar (): Promise<void> {
   loading.value = true
   try {
@@ -140,12 +158,14 @@ async function carregar (): Promise<void> {
   }
 }
 
+/** Abre o diálogo em modo de criação, com o formulário zerado. */
 function abrirNovo (): void {
   editando.value = false
   form.value = novoForm()
   dialog.value = true
 }
 
+/** Abre o diálogo em modo de edição, preenchendo o formulário com a linha selecionada. */
 function abrirEdicao (row: Usuario): void {
   editando.value = true
   form.value = {
@@ -160,6 +180,10 @@ function abrirEdicao (row: Usuario): void {
   dialog.value = true
 }
 
+/**
+ * Salva o usuário: faz PUT quando em edição (a senha em branco é mantida) ou
+ * POST quando é um novo registro. Ao concluir, recarrega a lista.
+ */
 async function salvar (): Promise<void> {
   saving.value = true
   try {
@@ -191,6 +215,7 @@ async function salvar (): Promise<void> {
   }
 }
 
+/** Pede confirmação e, ao confirmar, remove o usuário e recarrega a lista. */
 function remover (row: Usuario): void {
   $q.dialog({
     title: 'Confirmar',
@@ -209,9 +234,11 @@ function remover (row: Usuario): void {
   })
 }
 
+/** Exibe uma notificação de erro com a mensagem extraída do erro recebido. */
 function notifyErro (err: unknown): void {
   $q.notify({ type: 'negative', message: apiErrorMessage(err) })
 }
 
+// Carrega os dados ao montar a página.
 onMounted(() => { void carregar() })
 </script>

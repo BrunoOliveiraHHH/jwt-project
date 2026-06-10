@@ -1,3 +1,10 @@
+<!--
+  ImportPage — importação de usuários a partir de arquivo CSV.
+
+  Permite selecionar um arquivo .csv (colunas: login, nome, email) e enviá-lo ao
+  backend de integração, exibindo o resultado consolidado (total, inseridos,
+  ignorados e erros por linha). Rota restrita a administradores.
+-->
 <template>
   <q-page padding>
     <div class="text-h6 q-mb-md">Importação de usuários (CSV)</div>
@@ -51,6 +58,12 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Lógica da página de importação de CSV.
+ *
+ * Mantém o arquivo selecionado, o estado de carregamento e o resultado da
+ * importação, e envia o arquivo ao backend de integração.
+ */
 import { ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { integrationApi } from 'boot/axios'
@@ -62,6 +75,10 @@ const file = ref<File | null>(null)
 const loading = ref(false)
 const resultado = ref<ImportResult | null>(null)
 
+/**
+ * Envia o arquivo CSV selecionado como multipart/form-data ao endpoint de
+ * importação. Armazena o resultado para exibição e notifica sucesso ou erro.
+ */
 async function importar (): Promise<void> {
   if (!file.value) return
   loading.value = true

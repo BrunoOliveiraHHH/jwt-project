@@ -1,3 +1,11 @@
+<!--
+  MainLayout — layout principal da área autenticada.
+
+  Envolve as páginas de cadastro (usuários, perfis e importação) com um header
+  (que exibe o login e o botão de logout) e um drawer de navegação. O item de
+  Importação CSV só aparece para administradores. É o componente associado à
+  rota raiz "/".
+-->
 <template>
   <q-layout view="hHh lpR fFf">
     <q-header elevated>
@@ -34,6 +42,12 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Lógica do layout principal autenticado.
+ *
+ * Controla a abertura do drawer de navegação, expõe o store de autenticação
+ * (para exibir o login e checar o papel de admin) e trata o logout.
+ */
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { authApi } from 'boot/axios'
@@ -43,6 +57,10 @@ const drawer = ref(false)
 const auth = useAuthStore()
 const router = useRouter()
 
+/**
+ * Efetua o logout: tenta revogar o refreshToken no backend de autenticação,
+ * limpa a sessão local e redireciona para a tela de login.
+ */
 async function onLogout (): Promise<void> {
   try {
     if (auth.refreshToken) {

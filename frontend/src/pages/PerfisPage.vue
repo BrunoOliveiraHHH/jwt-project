@@ -1,3 +1,10 @@
+<!--
+  PerfisPage — listagem e manutenção de perfis (papéis).
+
+  Exibe a tabela de perfis e um diálogo de criação/edição. As ações de criar,
+  editar e remover são visíveis apenas para administradores. Consome o backend
+  de CRUD (crudApi).
+-->
 <template>
   <q-page padding>
     <div class="row items-center q-mb-md">
@@ -41,6 +48,12 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * Lógica da página de perfis.
+ *
+ * Carrega a lista de perfis do backend de CRUD, gerencia o diálogo de
+ * criação/edição e executa as operações de salvar e remover.
+ */
 import { ref, onMounted } from 'vue'
 import { useQuasar, type QTableColumn } from 'quasar'
 import { crudApi } from 'boot/axios'
@@ -48,6 +61,7 @@ import { useAuthStore } from 'stores/auth'
 import { apiErrorMessage } from 'src/utils/errors'
 import type { Perfil } from 'src/types/models'
 
+/** Modelo do formulário de perfil (criação/edição). */
 interface PerfilForm { id: number | null; nome: string; descricao: string }
 
 const $q = useQuasar()
@@ -67,6 +81,7 @@ const dialog = ref(false)
 const editando = ref(false)
 const form = ref<PerfilForm>({ id: null, nome: '', descricao: '' })
 
+/** Carrega a lista de perfis do backend. */
 async function carregar (): Promise<void> {
   loading.value = true
   try {
@@ -79,18 +94,24 @@ async function carregar (): Promise<void> {
   }
 }
 
+/** Abre o diálogo em modo de criação, com o formulário zerado. */
 function abrirNovo (): void {
   editando.value = false
   form.value = { id: null, nome: '', descricao: '' }
   dialog.value = true
 }
 
+/** Abre o diálogo em modo de edição, preenchendo o formulário com o perfil selecionado. */
 function abrirEdicao (row: Perfil): void {
   editando.value = true
   form.value = { id: row.id, nome: row.nome, descricao: row.descricao ?? '' }
   dialog.value = true
 }
 
+/**
+ * Salva o perfil: faz PUT quando em edição ou POST quando é um novo registro.
+ * Ao concluir, recarrega a lista.
+ */
 async function salvar (): Promise<void> {
   saving.value = true
   try {
@@ -110,6 +131,7 @@ async function salvar (): Promise<void> {
   }
 }
 
+/** Pede confirmação e, ao confirmar, remove o perfil e recarrega a lista. */
 function remover (row: Perfil): void {
   $q.dialog({
     title: 'Confirmar',
@@ -128,9 +150,11 @@ function remover (row: Perfil): void {
   })
 }
 
+/** Exibe uma notificação de erro com a mensagem extraída do erro recebido. */
 function notifyErro (err: unknown): void {
   $q.notify({ type: 'negative', message: apiErrorMessage(err) })
 }
 
+// Carrega os dados ao montar a página.
 onMounted(() => { void carregar() })
 </script>

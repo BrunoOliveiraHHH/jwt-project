@@ -1,3 +1,17 @@
+/**
+ * Boot file do Quasar que configura os clientes HTTP (axios) da aplicação.
+ *
+ * Cria três instâncias de axios, uma para cada backend:
+ * - {@link authApi} (porta 8081): autenticação (login, refresh, logout).
+ * - {@link crudApi} (porta 8082): operações de CRUD de usuários e perfis.
+ * - {@link integrationApi} (porta 8083): integrações, como importação de CSV.
+ *
+ * As instâncias protegidas (crudApi e integrationApi) recebem interceptors que:
+ * 1. Adicionam o cabeçalho `Authorization: Bearer <accessToken>` em cada requisição.
+ * 2. Ao receber HTTP 401, executam um refresh único (single-flight) via
+ *    `/auth/refresh` e, em caso de sucesso, reexecutam a requisição original.
+ *    Em caso de falha, limpam a sessão e redirecionam para `/login`.
+ */
 import { defineBoot } from '#q-app/wrappers'
 import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { Router } from 'vue-router'
@@ -17,10 +31,21 @@ const integrationApi: AxiosInstance = axios.create({ baseURL: INTEGRATION_URL })
 const protectedApis: AxiosInstance[] = [crudApi, integrationApi]
 
 // requests com flag interna de retry
+/** Config de requisição com flag interna que indica se já houve tentativa de retry após refresh. */
 type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
 
+/** Promessa do refresh em andamento; garante uma única chamada concorrente (single-flight). */
 let refreshing: Promise<boolean> | null = null
 
+/**
+ * Tenta renovar a sessão usando o refreshToken atual.
+ *
+ * Garante que apenas uma chamada de refresh ocorra por vez: chamadas
+ * concorrentes reutilizam a mesma promessa em {@link refreshing}. Em caso de
+ * sucesso, atualiza a sessão no store; em caso de falha, limpa a sessão.
+ *
+ * @returns `true` se o refresh teve sucesso, `false` caso contrário.
+ */
 async function tryRefresh (): Promise<boolean> {
   const auth = useAuthStore()
   if (!auth.refreshToken) return false
@@ -45,6 +70,17 @@ async function tryRefresh (): Promise<boolean> {
   return refreshing
 }
 
+/**
+ * Instala os interceptors de requisição e resposta em uma instância protegida.
+ *
+ * - Request: injeta o cabeçalho Bearer com o accessToken atual, se houver.
+ * - Response: em caso de 401 não reprocessado, aciona {@link tryRefresh}; se
+ *   bem-sucedido, reexecuta a requisição original com o novo token; caso
+ *   contrário, redireciona para `/login`.
+ *
+ * @param api Instância axios protegida a ser configurada.
+ * @param router Router usado para redirecionar ao login quando o refresh falha.
+ */
 function setupInterceptors (api: AxiosInstance, router: Router): void {
   api.interceptors.request.use((config) => {
     const auth = useAuthStore()
@@ -73,8 +109,15 @@ function setupInterceptors (api: AxiosInstance, router: Router): void {
   )
 }
 
+/** Boot: configura os interceptors em todas as instâncias protegidas. */
 export default defineBoot(({ router }) => {
   protectedApis.forEach((api) => setupInterceptors(api, router))
 })
 
+/**
+ * Instâncias axios exportadas para uso na aplicação:
+ * - `authApi`: backend de autenticação (8081).
+ * - `crudApi`: backend de CRUD (8082), com Bearer e refresh automático.
+ * - `integrationApi`: backend de integração (8083), com Bearer e refresh automático.
+ */
 export { authApi, crudApi, integrationApi }

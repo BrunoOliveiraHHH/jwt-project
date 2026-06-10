@@ -17,6 +17,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class KeyConfig {
 
+    /**
+     * Gera, no startup, o par de chaves RSA de 2048 bits usado para assinar os
+     * access tokens. O {@code kid} fixo {@code auth-key-1} identifica a chave no
+     * cabecalho dos JWTs e na entrada correspondente do JWKS.
+     *
+     * @return o par de chaves RSA (partes publica e privada)
+     * @throws Exception se a geracao da chave falhar
+     */
     @Bean
     public RSAKey rsaKey() throws Exception {
         return new RSAKeyGenerator(2048)
@@ -24,6 +32,14 @@ public class KeyConfig {
                 .generate();
     }
 
+    /**
+     * Monta o conjunto JWKS contendo apenas a parte publica da chave RSA, para
+     * ser publicado em {@code /.well-known/jwks.json} e consumido pelos resource
+     * servers na validacao das assinaturas.
+     *
+     * @param rsaKey o par de chaves RSA gerado por {@link #rsaKey()}
+     * @return o {@link JWKSet} com somente a chave publica
+     */
     @Bean
     public JWKSet jwkSet(RSAKey rsaKey) {
         // Apenas a parte publica e exposta
