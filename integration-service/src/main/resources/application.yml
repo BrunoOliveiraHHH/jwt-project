@@ -1,0 +1,28 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: integration-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jwtdb}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+# Perfil padrao atribuido aos usuarios importados e senha inicial
+integration:
+  default-perfil: USER
+  default-senha: mudar123
+
+logging:
+  level:
+    org.springframework.security: INFO

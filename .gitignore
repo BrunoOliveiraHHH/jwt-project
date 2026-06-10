@@ -1,0 +1,30 @@
+# ===== Java / Maven =====
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.log
+hs_err_pid*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# ===== Node / Quasar (frontend) =====
+frontend/node_modules/
+frontend/.quasar/
+frontend/dist/
+frontend/.eslintcache
+frontend/*.log
+npm-debug.log*
+yarn-error.log*
+
+# ===== Sistema =====
+.DS_Store
+Thumbs.db

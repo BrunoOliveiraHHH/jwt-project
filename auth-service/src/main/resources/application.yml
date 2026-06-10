@@ -1,0 +1,25 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jwtdb}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      # auth NAO altera schema (crud-service e o dono via Flyway)
+      ddl-auto: none
+    open-in-view: false
+
+jwt:
+  issuer: ${JWT_ISSUER:auth-service}
+  # tempos em segundos
+  access-token-ttl: ${JWT_ACCESS_TTL:900}        # 15 min
+  refresh-token-ttl: ${JWT_REFRESH_TTL:1209600}  # 14 dias
+
+logging:
+  level:
+    org.springframework.security: INFO
