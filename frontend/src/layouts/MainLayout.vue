@@ -52,16 +52,23 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { authApi } from 'boot/axios'
 import { useAuthStore } from 'stores/auth'
+import { keycloakLogout } from 'src/services/keycloak'
 
 const drawer = ref(false)
 const auth = useAuthStore()
 const router = useRouter()
 
 /**
- * Efetua o logout: tenta revogar o refreshToken no backend de autenticação,
- * limpa a sessão local e redireciona para a tela de login.
+ * Efetua o logout conforme o provedor da sessão:
+ * - Keycloak: limpa a sessão local e encerra a sessão no Keycloak (redireciona).
+ * - Local: revoga o refreshToken no auth-service, limpa a sessão e vai ao login.
  */
 async function onLogout (): Promise<void> {
+  if (auth.authProvider === 'keycloak') {
+    auth.clear()
+    await keycloakLogout()
+    return
+  }
   try {
     if (auth.refreshToken) {
       await authApi.post('/auth/logout', { refreshToken: auth.refreshToken })

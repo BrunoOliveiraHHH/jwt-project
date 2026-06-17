@@ -13,6 +13,7 @@
   "dependencies": {
     "@quasar/extras": "^1.16.0",
     "axios": "^1.7.0",
+    "keycloak-js": "^26.0.0",
     "pinia": "^2.2.0",
     "quasar": "^2.16.0",
     "vue": "^3.4.0",

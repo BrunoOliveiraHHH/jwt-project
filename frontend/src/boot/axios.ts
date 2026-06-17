@@ -17,6 +17,7 @@ import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestCo
 import type { Router } from 'vue-router'
 import { useAuthStore } from 'stores/auth'
 import type { TokenResponse } from 'src/types/models'
+import { keycloak, keycloakRoles, keycloakUsername } from 'src/services/keycloak'
 
 const AUTH_URL = process.env.AUTH_URL
 const CRUD_URL = process.env.CRUD_URL
@@ -48,6 +49,35 @@ let refreshing: Promise<boolean> | null = null
  */
 async function tryRefresh (): Promise<boolean> {
   const auth = useAuthStore()
+
+  // Login externo (Keycloak): delega a renovação ao adaptador keycloak-js.
+  if (auth.authProvider === 'keycloak') {
+    if (!refreshing) {
+      refreshing = keycloak.updateToken(30)
+        .then(() => {
+          if (!keycloak.token) {
+            auth.clear()
+            return false
+          }
+          auth.setSession({
+            accessToken: keycloak.token,
+            refreshToken: keycloak.refreshToken ?? null,
+            login: keycloakUsername(),
+            roles: keycloakRoles(),
+            authProvider: 'keycloak'
+          })
+          return true
+        })
+        .catch(() => {
+          auth.clear()
+          return false
+        })
+        .finally(() => { refreshing = null })
+    }
+    return refreshing
+  }
+
+  // Login local (auth-service): usa o refresh token opaco via /auth/refresh.
   if (!auth.refreshToken) return false
   // garante uma unica chamada de refresh concorrente
   if (!refreshing) {
@@ -57,7 +87,8 @@ async function tryRefresh (): Promise<boolean> {
           accessToken: data.accessToken,
           refreshToken: data.refreshToken,
           login: data.login,
-          roles: data.roles
+          roles: data.roles,
+          authProvider: 'local'
         })
         return true
       })

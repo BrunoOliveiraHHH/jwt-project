@@ -42,10 +42,25 @@
             unelevated
           />
         </q-form>
+
+        <div class="row items-center q-my-md">
+          <div class="col"><q-separator /></div>
+          <div class="col-auto q-px-sm text-caption text-grey-6">ou</div>
+          <div class="col"><q-separator /></div>
+        </div>
+
+        <q-btn
+          label="Entrar com Keycloak"
+          icon="vpn_key"
+          color="secondary"
+          class="full-width"
+          outline
+          @click="onKeycloakLogin"
+        />
       </q-card-section>
 
           <q-card-section class="text-center text-caption text-grey-6">
-            admin / admin
+            local: admin / admin &nbsp;•&nbsp; keycloak: kc-admin / kc-admin
           </q-card-section>
         </q-card>
       </q-page>
@@ -66,6 +81,7 @@ import { useQuasar } from 'quasar'
 import { authApi } from 'boot/axios'
 import { useAuthStore } from 'stores/auth'
 import { apiErrorMessage } from 'src/utils/errors'
+import { keycloakLogin } from 'src/services/keycloak'
 import type { TokenResponse } from 'src/types/models'
 
 const router = useRouter()
@@ -93,7 +109,8 @@ async function onSubmit (): Promise<void> {
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
       login: data.login,
-      roles: data.roles
+      roles: data.roles,
+      authProvider: 'local'
     })
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     void router.push(redirect)
@@ -101,6 +118,19 @@ async function onSubmit (): Promise<void> {
     $q.notify({ type: 'negative', message: apiErrorMessage(err, 'Falha no login') })
   } finally {
     loading.value = false
+  }
+}
+
+/**
+ * Inicia o login externo via Keycloak (fluxo OIDC Authorization Code + PKCE).
+ * Redireciona o navegador para o Keycloak; ao voltar, o boot `keycloak`
+ * hidrata a sessão e o guard de rota leva o usuário ao destino.
+ */
+async function onKeycloakLogin (): Promise<void> {
+  try {
+    await keycloakLogin()
+  } catch (err) {
+    $q.notify({ type: 'negative', message: apiErrorMessage(err, 'Falha ao iniciar login Keycloak') })
   }
 }
 </script>

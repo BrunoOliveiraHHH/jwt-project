@@ -17,12 +17,17 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          # JWKS exposto pelo auth-service — validacao RS256
-          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+# Resource server multi-issuer: aceita tokens do auth-service (login local) E do Keycloak (login externo)
+auth:
+  # issuer (claim iss) dos tokens internos do auth-service
+  issuer: ${AUTH_ISSUER:auth-service}
+  # JWKS do auth-service — validacao RS256 dos tokens internos
+  jwks-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+keycloak:
+  # issuer e JWKS do realm do Keycloak (login externo / OIDC)
+  issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/jwt-realm}
+  jwks-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/jwt-realm/protocol/openid-connect/certs}
 
 logging:
   level:

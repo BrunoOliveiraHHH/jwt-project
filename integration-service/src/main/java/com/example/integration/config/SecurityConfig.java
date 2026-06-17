@@ -1,36 +1,65 @@
 package com.example.integration.config;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationManagerResolver;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.web.SecurityFilterChain;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Configuracao de seguranca do integration-service.
  *
- * <p>Configura o servico como um <em>OAuth2 Resource Server</em> que valida JWTs (via o
- * JWKS do auth-service), define a aplicacao como stateless, desabilita CSRF e habilita a
- * seguranca por metodo ({@link EnableMethodSecurity}) para suportar
- * {@code @PreAuthorize("hasRole('ADMIN')")} no endpoint de importacao. Tambem mapeia a
- * claim {@code roles} do JWT para as authorities do Spring Security.
+ * <p>Configura o servico como um <em>OAuth2 Resource Server</em> <strong>multi-issuer</strong>:
+ * valida tanto os JWTs do {@code auth-service} (login local, claim {@code roles} ja prefixada
+ * com {@code ROLE_}) quanto os do <strong>Keycloak</strong> (login externo, roles em
+ * {@code realm_access.roles}). O {@link JwtIssuerAuthenticationManagerResolver} seleciona o
+ * decoder/converter pela claim {@code iss}. A seguranca por metodo ({@link EnableMethodSecurity})
+ * suporta {@code @PreAuthorize("hasRole('ADMIN')")} no endpoint de importacao.</p>
  */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    /** Issuer (claim {@code iss}) dos tokens internos emitidos pelo auth-service. */
+    @Value("${auth.issuer:auth-service}")
+    private String authIssuer;
+
+    /** URL do JWKS do auth-service (validacao da assinatura RS256 dos tokens internos). */
+    @Value("${auth.jwks-uri:http://localhost:8081/.well-known/jwks.json}")
+    private String authJwksUri;
+
+    /** Issuer (claim {@code iss}) dos tokens do Keycloak. */
+    @Value("${keycloak.issuer-uri:http://localhost:8180/realms/jwt-realm}")
+    private String keycloakIssuer;
+
+    /** URL do JWKS do Keycloak (validacao da assinatura dos tokens externos). */
+    @Value("${keycloak.jwks-uri:http://localhost:8180/realms/jwt-realm/protocol/openid-connect/certs}")
+    private String keycloakJwksUri;
+
     /**
      * Define a cadeia de filtros de seguranca HTTP.
-     *
-     * <p>Habilita CORS com os padroes configurados, desabilita CSRF, torna as sessoes
-     * stateless, libera {@code /actuator/health} e exige autenticacao para as demais
-     * requisicoes, validando os JWTs como resource server com o conversor de authorities
-     * customizado.
      *
      * @param http o builder de seguranca HTTP fornecido pelo Spring Security
      * @return a {@link SecurityFilterChain} construida
@@ -46,24 +75,73 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth -> oauth
-                .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+                .authenticationManagerResolver(authenticationManagerResolver()));
         return http.build();
     }
 
     /**
-     * Cria o conversor que extrai as authorities do JWT a partir da claim {@code roles}.
+     * Resolve o {@link AuthenticationManager} adequado a partir da claim {@code iss} do token,
+     * suportando dois emissores: o auth-service interno e o Keycloak externo.
      *
-     * <p>Usa prefixo de authority vazio (sem o prefixo {@code SCOPE_} padrao), de modo que
-     * os valores da claim {@code roles} sejam usados diretamente como roles.
-     *
-     * @return o {@link JwtAuthenticationConverter} configurado para a claim {@code roles}
+     * @return o resolver multi-issuer
      */
-    private JwtAuthenticationConverter jwtAuthenticationConverter() {
+    @Bean
+    public AuthenticationManagerResolver<HttpServletRequest> authenticationManagerResolver() {
+        // --- Emissor interno (auth-service): claim "roles" ja vem como ROLE_ADMIN, ROLE_USER ---
+        NimbusJwtDecoder internalDecoder = NimbusJwtDecoder.withJwkSetUri(authJwksUri).build();
+        JwtAuthenticationProvider internalProvider = new JwtAuthenticationProvider(internalDecoder);
+        internalProvider.setJwtAuthenticationConverter(internalConverter());
+
+        // --- Emissor externo (Keycloak): roles em realm_access.roles, sem prefixo ---
+        NimbusJwtDecoder keycloakDecoder = NimbusJwtDecoder.withJwkSetUri(keycloakJwksUri).build();
+        keycloakDecoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(keycloakIssuer));
+        JwtAuthenticationProvider keycloakProvider = new JwtAuthenticationProvider(keycloakDecoder);
+        keycloakProvider.setJwtAuthenticationConverter(keycloakConverter());
+
+        Map<String, AuthenticationManager> byIssuer = new HashMap<>();
+        byIssuer.put(authIssuer, internalProvider::authenticate);
+        byIssuer.put(keycloakIssuer, keycloakProvider::authenticate);
+
+        return new JwtIssuerAuthenticationManagerResolver(
+                (AuthenticationManagerResolver<String>) byIssuer::get);
+    }
+
+    /**
+     * Conversor para tokens do auth-service: le a claim {@code roles} (valores ja em
+     * {@code ROLE_ADMIN}/{@code ROLE_USER}) e a usa como authorities sem prefixo adicional.
+     */
+    private JwtAuthenticationConverter internalConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("roles");
         authorities.setAuthorityPrefix("");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return converter;
+    }
+
+    /**
+     * Conversor para tokens do Keycloak: le {@code realm_access.roles} e prefixa cada papel
+     * com {@code ROLE_}, alinhando com {@code hasRole('ADMIN')}. O principal passa a ser o
+     * {@code preferred_username}.
+     */
+    private JwtAuthenticationConverter keycloakConverter() {
+        Converter<Jwt, Collection<GrantedAuthority>> authorities = jwt -> {
+            Map<String, Object> realmAccess = jwt.getClaimAsMap("realm_access");
+            if (realmAccess == null) {
+                return List.of();
+            }
+            Object roles = realmAccess.get("roles");
+            if (!(roles instanceof Collection<?> roleList)) {
+                return List.of();
+            }
+            return roleList.stream()
+                    .map(Object::toString)
+                    .map(r -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + r))
+                    .toList();
+        };
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        converter.setPrincipalClaimName("preferred_username");
         return converter;
     }
 

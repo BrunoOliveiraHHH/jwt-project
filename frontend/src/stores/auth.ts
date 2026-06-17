@@ -57,7 +57,8 @@ export const useAuthStore = defineStore('auth', {
       accessToken: saved?.accessToken ?? null,
       refreshToken: saved?.refreshToken ?? null,
       login: saved?.login ?? null,
-      roles: saved?.roles ?? []
+      roles: saved?.roles ?? [],
+      authProvider: saved?.authProvider ?? 'local'
     }
   },
 
@@ -84,6 +85,7 @@ export const useAuthStore = defineStore('auth', {
       this.refreshToken = session.refreshToken
       this.login = session.login
       this.roles = session.roles ?? []
+      this.authProvider = session.authProvider ?? 'local'
       this.persist()
     },
 
@@ -93,7 +95,8 @@ export const useAuthStore = defineStore('auth', {
         accessToken: this.accessToken,
         refreshToken: this.refreshToken,
         login: this.login,
-        roles: this.roles
+        roles: this.roles,
+        authProvider: this.authProvider
       }))
     },
 
@@ -103,6 +106,7 @@ export const useAuthStore = defineStore('auth', {
       this.refreshToken = null
       this.login = null
       this.roles = []
+      this.authProvider = 'local'
       localStorage.removeItem(STORAGE_KEY)
     }
   }

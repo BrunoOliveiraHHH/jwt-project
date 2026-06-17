@@ -12,11 +12,14 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+# Resource server multi-issuer: aceita tokens do auth-service (login local) E do Keycloak (login externo)
+auth:
+  issuer: ${AUTH_ISSUER:auth-service}
+  jwks-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+keycloak:
+  issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/jwt-realm}
+  jwks-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/jwt-realm/protocol/openid-connect/certs}
 
 # Perfil padrao atribuido aos usuarios importados e senha inicial
 integration:

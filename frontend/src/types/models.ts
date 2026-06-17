@@ -70,6 +70,9 @@ export interface ImportResult {
   erros: LinhaErro[]
 }
 
+/** Provedor de autenticação usado na sessão atual. */
+export type AuthProvider = 'local' | 'keycloak'
+
 /** Estado da sessão de autenticação persistido no cliente (localStorage). */
 export interface Session {
   /** Token JWT de acesso atual, ou null se não autenticado. */
@@ -80,4 +83,6 @@ export interface Session {
   login: string | null
   /** Papéis (roles) do usuário autenticado. */
   roles: string[]
+  /** Provedor da sessão: `local` (auth-service) ou `keycloak` (login externo). */
+  authProvider?: AuthProvider
 }
